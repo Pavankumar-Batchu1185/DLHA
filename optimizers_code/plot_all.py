@@ -19,64 +19,65 @@ BETA2 = 0.999
 EPS = 1e-8
 
 def run_sgd():
-    theta = START_POINT.copy()
+    theta = np.array(START_POINT, dtype=float)
     path = [theta.copy()]
     for _ in range(STEPS):
-        g = gradient(*theta)
+        g = np.array(gradient(*theta), dtype=float)
         theta -= LR * g
         path.append(theta.copy())
     return np.array(path)
 
 def run_momentum():
-    theta = START_POINT.copy()
-    v = np.zeros(2)
+    theta = np.array(START_POINT, dtype=float)
+    v = np.zeros(2, dtype=float)
     path = [theta.copy()]
     for _ in range(STEPS):
-        g = gradient(*theta)
+        g = np.array(gradient(*theta), dtype=float)
         v = BETA * v + g
         theta -= LR * v
         path.append(theta.copy())
     return np.array(path)
 
 def run_nag():
-    theta = START_POINT.copy()
-    v = np.zeros(2)
+    theta = np.array(START_POINT, dtype=float)
+    v = np.zeros(2, dtype=float)
     path = [theta.copy()]
     for _ in range(STEPS):
-        g = gradient(*(theta - BETA * v))
+        lookahead = theta - BETA * v
+        g = np.array(gradient(*lookahead), dtype=float)
         v = BETA * v + LR * g
         theta -= v
         path.append(theta.copy())
     return np.array(path)
 
 def run_adagrad():
-    theta = START_POINT.copy()
-    G = np.zeros(2)
+    theta = np.array(START_POINT, dtype=float)
+    G = np.zeros(2, dtype=float)
     path = [theta.copy()]
     for _ in range(STEPS):
-        g = gradient(*theta)
+        g = np.array(gradient(*theta), dtype=float)
         G += g**2
         theta -= (LR / (np.sqrt(G) + EPS)) * g
         path.append(theta.copy())
     return np.array(path)
 
 def run_rmsprop():
-    theta = START_POINT.copy()
-    s = np.zeros(2)
+    theta = np.array(START_POINT, dtype=float)
+    s = np.zeros(2, dtype=float)
     path = [theta.copy()]
     for _ in range(STEPS):
-        g = gradient(*theta)
+        g = np.array(gradient(*theta), dtype=float)
         s = BETA * s + (1.0 - BETA) * g**2
         theta -= (LR / (np.sqrt(s) + EPS)) * g
         path.append(theta.copy())
     return np.array(path)
 
 def run_adam():
-    theta = START_POINT.copy()
-    m, v = np.zeros(2), np.zeros(2)
+    theta = np.array(START_POINT, dtype=float)
+    m, v = np.zeros(2, dtype=float), np.zeros(2, dtype=float)
     path = [theta.copy()]
     for t in range(1, STEPS + 1):
-        g = gradient(*theta)
+        g = np.array(gradient(*theta), dtype=float)
         m = BETA1 * m + (1.0 - BETA1) * g
         v = BETA2 * v + (1.0 - BETA2) * g**2
         m_hat = m / (1.0 - BETA1**t)

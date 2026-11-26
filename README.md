@@ -4,8 +4,8 @@ A comparative study and benchmarking analysis of first-order optimization algori
 **SGD**, **Momentum**, **Nesterov Accelerated Gradient (NAG)**, **AdaGrad**, **RMSProp**, and **Adam**.
 
 This project contains two complementary components:
-1. **Algorithmic Foundation (`optimizers_code/`)**: Pure Python implementations (zero third-party dependencies) of all six optimizers evaluated on a non-convex benchmark objective function (Rosenbrock surface).
-2. **Empirical Deep Learning Benchmarking (`Benchmarking/`)**: Multi-seed neural network training on tabular data (`Churn_Modelling.csv`) tracking convergence rates, loss dynamics, generalization performance, and learning-rate sensitivity.
+1. **Algorithmic Foundation (`optimizers_code/`)**: Pure Python implementations (zero third-party dependencies, standard library only) of all six optimizers evaluated on a non-convex benchmark objective function (Rosenbrock surface).
+2. **Empirical Deep Learning Benchmarking (`Benchmarking/`)**: Multi-seed neural network training on tabular data (`Churn_Modelling.csv`) tracking convergence rates, loss dynamics, generalization performance, and learning-rate sensitivity across controlled experiments.
 
 ---
 
@@ -15,7 +15,7 @@ This project contains two complementary components:
 - [Optimizers Evaluated](#optimizers-evaluated)
 - [Part 1: Pure Python Algorithmic Demonstrations](#part-1-pure-python-algorithmic-demonstrations)
 - [Part 2: Empirical Benchmarking Study](#part-2-empirical-benchmarking-study)
-  - [Dataset](#dataset)
+  - [Dataset & Data Split](#dataset--data-split)
   - [Model Architecture & Training Setup](#model-architecture--training-setup)
   - [Experimental Results](#experimental-results)
 - [Key Insights & Findings](#key-insights--findings)
@@ -27,12 +27,12 @@ This project contains two complementary components:
 
 ## Project Overview
 
-Optimization algorithms dictate convergence speed, training stability, and generalization quality in deep neural networks. This study analyzes the progression from basic gradient descent to momentum-based and adaptive-moment learning methods.
+Optimization algorithms dictate convergence speed, training stability, and generalization quality in deep neural networks. This study analyzes the progression from basic gradient descent to momentum-based acceleration and adaptive-moment learning methods.
 
 - **Topic**: HA-23: Optimizer Benchmarking Study
 - **Algorithms**: SGD, Momentum, NAG, AdaGrad, RMSProp, Adam
 - **Primary Metrics**:
-  - Convergence Speed (epochs to target training/validation loss)
+  - Convergence Speed (epochs to target training/validation loss thresholds)
   - Loss vs. Epoch trajectories (Training Loss, Validation Loss)
   - Generalization (Test Accuracy, F1 Score, ROC-AUC, Overfitting Gap)
   - Learning Rate Sensitivity across algorithms
@@ -90,10 +90,14 @@ DL HA/
 | :--- | :--- | :--- | :--- |
 | **SGD** | First-Order | $\theta_{t+1} = \theta_t - \alpha g_t$ | $\alpha$ (Learning Rate) |
 | **Momentum** | Accelerated | $v_{t+1} = \beta v_t + g_t$, $\quad \theta_{t+1} = \theta_t - \alpha v_{t+1}$ | $\alpha, \beta=0.9$ |
-| **NAG** | Accelerated (Lookahead) | $g_t = \nabla f(\theta_t - \beta v_t)$, $\quad v_{t+1} = \beta v_t + \alpha g_t$ | $\alpha, \beta=0.9$ |
-| **AdaGrad** | Adaptive Learning Rate | $G_t = G_{t-1} + g_t^2$, $\quad \theta_{t+1} = \theta_t - \frac{\alpha}{\sqrt{G_t + \epsilon}} g_t$ | $\alpha, \epsilon=10^{-8}$ |
-| **RMSProp** | Adaptive Learning Rate | $s_t = \beta s_{t-1} + (1-\beta) g_t^2$, $\quad \theta_{t+1} = \theta_t - \frac{\alpha}{\sqrt{s_t + \epsilon}} g_t$ | $\alpha, \beta=0.9, \epsilon=10^{-8}$ |
-| **Adam** | Adaptive Moments | $m_t$ (1st moment) + $v_t$ (2nd moment) with bias correction | $\alpha, \beta_1=0.9, \beta_2=0.999, \epsilon=10^{-8}$ |
+| **NAG** | Accelerated (Lookahead) | $g_t = \nabla f(\theta_t - \alpha \beta v_t)$, $\quad v_{t+1} = \beta v_t + g_t$, $\quad \theta_{t+1} = \theta_t - \alpha v_{t+1}$ | $\alpha, \beta=0.9$ |
+| **AdaGrad** | Adaptive Learning Rate | $G_t = G_{t-1} + g_t^2$, $\quad \theta_{t+1} = \theta_t - \frac{\alpha}{\sqrt{G_t} + \epsilon} g_t$ | $\alpha, \epsilon=10^{-8}$ |
+| **RMSProp** | Adaptive Learning Rate | $s_t = \rho s_{t-1} + (1-\rho) g_t^2$, $\quad \theta_{t+1} = \theta_t - \frac{\alpha}{\sqrt{s_t} + \epsilon} g_t$ | $\alpha, \rho=0.9 \text{ (scratch) / } 0.99 \text{ (PyTorch)}, \epsilon=10^{-8}$ |
+| **Adam** | Adaptive Moments | $m_t$ (1st moment) + $v_t$ (2nd raw moment) with bias corrections $\hat{m}_t, \hat{v}_t$ | $\alpha, \beta_1=0.9, \beta_2=0.999, \epsilon=10^{-8}$ |
+
+> **Note on Optimization Regimes:**
+> - In **Part 1 (`optimizers_code/`)**, optimization is **deterministic gradient descent** evaluated on an exact continuous mathematical function (Rosenbrock) using full analytical gradients ($g_t = \nabla f(\theta_t)$).
+> - In **Part 2 (`Benchmarking/`)**, optimization is **stochastic mini-batch gradient descent** on neural network weights where gradients ($g_t = \nabla_{\theta} \mathcal{L}_{\mathcal{B}}(\theta_t)$) are computed over shuffled batches of size 64.
 
 ---
 
@@ -110,8 +114,15 @@ Located in `optimizers_code/`. Each optimizer is implemented from scratch using 
   - Centralized in `benchmark_function.py` for direct modular imports
 
 ### Visual Outputs
-- **`rosenbrock_trajectories.png`**: Visualizes optimizer trajectories over contour lines.
-- **`rosenbrock_loss_curve.png`**: Log-scale loss decay across steps.
+- **`rosenbrock_trajectories.png`**: Visualizes optimizer trajectories over contour lines for the first 200 steps and full 2,000 steps.
+- **`rosenbrock_loss_curve.png`**: Log-scale loss decay across 2,000 steps.
+- **Rosenbrock Results Summary (2,000 steps at $\alpha=0.001$):**
+  - **Momentum:** Final loss $\approx 9.0 \times 10^{-9}$ (reaches $(1.0, 1.0)$)
+  - **NAG:** Final loss $\approx 9.8 \times 10^{-9}$ (reaches $(1.0, 1.0)$)
+  - **RMSProp:** Final loss $\approx 0.070$
+  - **SGD:** Final loss $\approx 0.074$
+  - **Adam:** Final loss $\approx 0.123$
+  - **AdaGrad:** Final loss $\approx 3.79$ (step size decays prematurely)
 
 ---
 
@@ -119,12 +130,15 @@ Located in `optimizers_code/`. Each optimizer is implemented from scratch using 
 
 Located in `Benchmarking/` (executed in `dl-ha.ipynb`).
 
-### Dataset
-- **Name**: `Churn_Modelling.csv`
-- **Samples**: 10,000 rows
-- **Target**: `Exited` (Binary classification: customer churn)
-- **Features**: 11 numerical/categorical attributes after removing identifiers (`RowNumber`, `CustomerId`, `Surname`)
-- **Preprocessing**: One-hot encoding for categorical variables (`Geography`, `Gender`), `StandardScaler` for continuous variables, and stratified 80/20 train/test split.
+### Dataset & Data Split
+- **Dataset**: `Churn_Modelling.csv` (10,000 bank customer records)
+- **Target**: `Exited` (Binary classification: customer churn, 20.37% positive rate; majority class baseline = 79.67%)
+- **Features**: 11 numerical and one-hot encoded attributes after removing non-predictive identifiers (`RowNumber`, `CustomerId`, `Surname`).
+- **Data Partition**: **Stratified 70 / 15 / 15 split**
+  - **Training Set**: 7,000 samples
+  - **Validation Set**: 1,500 samples (used for early stopping / checkpoint selection and hyperparameter tuning)
+  - **Test Set**: 1,500 samples (evaluated strictly once at the end)
+- **Feature Scaling**: `StandardScaler` fitted solely on training rows and transformed onto validation and test folds.
 
 ### Model Architecture & Training Setup
 - **Architecture**: Multi-Layer Perceptron (MLP)
@@ -132,7 +146,7 @@ Located in `Benchmarking/` (executed in `dl-ha.ipynb`).
 - **Loss Function**: `BCEWithLogitsLoss`
 - **Batch Size**: 64
 - **Epochs**: 100
-- **Validation**: Stratified train/val/test splits evaluated over **5 independent random seeds** with identical weight initialization per run.
+- **Validation Protocol**: Evaluated over **5 independent random seeds** (Seeds 0–4). For each seed, all optimizers start from identical initial weights and see the same mini-batch sequences.
 
 ### Experimental Results (5-Seed Summary)
 
@@ -146,18 +160,33 @@ Located in `Benchmarking/` (executed in `dl-ha.ipynb`).
 | **RMSProp** | $0.2003 \pm 0.0102$ | $0.3278 \pm 0.0023$ | **1.6 ± 0.5** | $86.27 \pm 0.40$ | $0.5636 \pm 0.0090$ | $0.8588 \pm 0.0047$ |
 | **Adam** | **0.1982 ± 0.0102** | **0.3224 ± 0.0039** | $2.0 \pm 0.0$ | $86.53 \pm 0.29$ | $0.5798 \pm 0.0176$ | $0.8600 \pm 0.0022$ |
 
+#### Experiment B: Tuned Learning Rate Grid Search
+Learning rates selected by 2-seed validation grid search over 60 epochs:
+- **SGD** ($\alpha = 0.03$): Test Acc = $86.45 \pm 0.14\%$, F1 = $0.5952 \pm 0.0063$, ROC-AUC = $0.8603 \pm 0.0034$
+- **Momentum** ($\alpha = 0.03$): Test Acc = $86.83 \pm 0.27\%$, F1 = $0.6006 \pm 0.0136$, ROC-AUC = $0.8583 \pm 0.0037$
+- **NAG** ($\alpha = 0.01$): Test Acc = $86.59 \pm 0.19\%$, F1 = $0.5879 \pm 0.0088$, ROC-AUC = $0.8590 \pm 0.0036$ (grid search kept $\alpha=0.01$)
+- **AdaGrad** ($\alpha = 0.03$): Test Acc = $86.65 \pm 0.33\%$, F1 = $0.5903 \pm 0.0066$, ROC-AUC = $0.8615 \pm 0.0032$
+- **RMSProp** ($\alpha = 0.01$): Test Acc = $86.27 \pm 0.40\%$, F1 = $0.5636 \pm 0.0090$, ROC-AUC = $0.8588 \pm 0.0047$ (grid search kept $\alpha=0.01$)
+- **Adam** ($\alpha = 0.01$): Test Acc = $86.53 \pm 0.29\%$, F1 = $0.5798 \pm 0.0176$, ROC-AUC = $0.8600 \pm 0.0022$ (grid search kept $\alpha=0.01$)
+
 ---
 
 ## Key Insights & Findings
 
 1. **Convergence Speed**:
-   - **Adam & RMSProp** reach target loss thresholds the fastest ($\approx 2$ epochs), driven by coordinate-wise adaptive scaling.
-   - **SGD** exhibits the slowest linear convergence ($54$ epochs to reach validation loss $\le 0.36$).
-2. **Momentum vs. NAG**:
-   - Both **Momentum** and **NAG** accelerate training dramatically over vanilla SGD ($6.8$ and $6.6$ epochs vs $54$ epochs). NAG provides slightly smoother trajectory control due to lookahead gradient estimation.
-3. **Generalization & Overfitting**:
-   - Fast training loss reduction does not guarantee superior generalization. Without early stopping, aggressive adaptive optimizers (Adam, RMSProp at $\alpha=0.01$) experience validation loss degradation later in training due to overfitting.
-   - **AdaGrad** and checkpointed **NAG/Momentum** achieve top F1 ($0.6061$) and ROC-AUC ($0.8640$) scores.
+   - **Adam & RMSProp** reach target loss thresholds fastest ($\approx 2$ epochs), driven by coordinate-wise adaptive scaling.
+   - **Momentum and NAG** cut vanilla SGD's 54 epochs down to under 7 epochs, demonstrating that velocity accumulation provides the largest single efficiency leap.
+2. **Generalization & Overfitting**:
+   - Fast training loss reduction does not guarantee superior generalization. Without early stopping, aggressive adaptive optimizers (Adam, RMSProp at $\alpha=0.01$) exhibit steep validation loss rises after epochs 7–11 (overfitting gap $\approx 0.47 - 0.48$).
+   - Best-validation checkpointing is critical: all six optimizers achieve test accuracies between **86.3% and 86.9%** (a narrow 0.6 percentage point margin), comfortably above the 79.67% majority baseline.
+3. **Problem-Dependent Optimizer Behavior**:
+   - On the 2D Rosenbrock ravine, Momentum and NAG easily reach the minimum while Adam and RMSProp settle mid-valley.
+   - On the multi-layer neural network, Adam and RMSProp converge fastest due to disparate layer gradient scales.
+4. **Practical Optimizer Selection**:
+   - **Quick Prototyping / Default Baseline**: **Adam** (fast initial progress, tolerant across learning rates).
+   - **Tuned Production Models**: **Momentum / NAG** with hyperparameter tuning and learning rate scheduling.
+   - **Tabular / Sparse Features**: **AdaGrad** (step-decay acts as natural regularization; lowest overfitting gap of 0.02).
+   - **Mandatory Workflow Practice**: Implement **early stopping / validation checkpointing** regardless of optimizer choice.
 
 ---
 

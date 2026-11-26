@@ -8,8 +8,8 @@ beta1 = 0.9
 beta2 = 0.999
 eps = 1e-8
 
-mx, my = 0.0, 0.0  # 1st moment (momentum/direction)
-vx, vy = 0.0, 0.0  # 2nd moment (uncentered variance/magnitude)
+mx, my = 0.0, 0.0  # 1st moment (mean of gradients / direction)
+vx, vy = 0.0, 0.0  # 2nd raw moment (mean of squared gradients / uncentered variance)
 
 print(f"Adam (Pure Python) | Initial Point: {theta}, LR: {lr}, Beta1: {beta1}, Beta2: {beta2}")
 for t in range(1, DEFAULT_EPOCHS + 1):
